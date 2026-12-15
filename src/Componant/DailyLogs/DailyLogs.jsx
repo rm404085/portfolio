@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'https://portfoliobackend-pied.vercel.app';
 
 const QUICK_CATEGORIES = ['IT / Dev', 'Backend', 'Frontend', 'Security', 'IT Support'];
 const HUES = [172, 258, 200, 330, 40, 140];
