@@ -6,6 +6,7 @@ import Contact from "../Pages/Contact/Contact";
 import AboutMe from "../Pages/AboutMe/AboutMe";
 import Experience from "../Pages/Experience/Experience";
 import MySkiils from "../Pages/Skills/MySkiils";
+import DailyLogs from "../Componant/DailyLogs/DailyLogs";
 
 
 const router = createBrowserRouter([
@@ -33,6 +34,10 @@ const router = createBrowserRouter([
        {
         path:"skills",
         element:<MySkiils></MySkiils>
+       },
+         {
+        path:"dailylogs",
+        element:<DailyLogs></DailyLogs>
        }
 
       ]
