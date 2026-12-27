@@ -5,24 +5,9 @@ import './ImageBox.css';
 import './Hero3D.css';
 import { motion as Motion, useMotionValue, useSpring, useTransform, useReducedMotion } from 'framer-motion';
 import { FaFacebook, FaGithub, FaLinkedin, FaWhatsapp } from 'react-icons/fa6';
-import Hero3D from './Hero3D';
 
 import image from '../../assets/images/profile.jpg';
 import resume from '../../assets/resume/my_resume.pdf';
-
-/* If the 3D scene fails, hide only the scene, not the whole page */
-class SceneBoundary extends React.Component {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(error) {
-    console.error('3D scene failed:', error);
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 const socials = [
   { Icon: FaFacebook, label: 'Facebook', href: 'https://www.facebook.com/mdrasel.mahmud.16568548' },
@@ -85,8 +70,6 @@ const TiltCard = () => {
       onPointerLeave={reset}
     >
       <Motion.div className="tilt-card" style={{ rotateX, rotateY }}>
-        <span className="orbit orbit-a" />
-        <span className="orbit orbit-b" />
         <div className="box">
           <div className="content">
             <img src={image} alt="Rasel Mahmud" />
@@ -105,10 +88,6 @@ const TiltCard = () => {
 
 const Banner = () => (
   <div className="animated-gradient hero3d-section text-white mb-36 min-h-screen w-full">
-    <SceneBoundary>
-      <Hero3D />
-    </SceneBoundary>
-
     <div className="flex flex-col lg:flex-row-reverse items-center justify-between gap-16 max-w-5xl mx-auto w-full py-16">
       <TiltCard />
 
@@ -147,8 +126,8 @@ const Banner = () => (
               target="_blank"
               rel="noopener noreferrer"
               className="social-3d"
-              whileHover={{ y: -8, rotateY: 360, scale: 1.15 }}
-              transition={{ duration: 0.6 }}
+              whileHover={{ y: -3 }}
+              transition={{ duration: 0.2 }}
             >
               <Icon />
             </Motion.a>
