@@ -1,24 +1,15 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
+  AnimatePresence, motion, useMotionValue, useMotionValueEvent,
+  useReducedMotion, useScroll, useSpring,
 } from "framer-motion";
 import { FaBars, FaXmark, FaLocationArrow } from "react-icons/fa6";
 import DarkModeToggle from "../DarkMode/DarkModeToggle";
 import portfolio from "../../assets/images/icons8-portfolio-64.png";
 import resume from "../../assets/resume/my_resume.pdf";
 import "./Navbar.css";
-
-const MotionHeader = motion.header;
-const MotionDiv = motion.div;
-const MotionSpan = motion.span;
-const MotionLi = motion.li;
-const MotionButton = motion.button;
-const MotionA = motion.a;
+import "./NavbarPremium.css";
 
 const LINKS = [
   { to: "/", label: "Home" },
@@ -29,104 +20,131 @@ const LINKS = [
   { to: "/contact", label: "Contact" },
 ];
 
-const menuVariants = {
-  hidden: { opacity: 0, y: -12, scale: 0.97 },
-  show: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { staggerChildren: 0.05, delayChildren: 0.05, duration: 0.25 },
-  },
-  exit: { opacity: 0, y: -8, scale: 0.98, transition: { duration: 0.18 } },
+/* element is pulled gently towards the mouse */
+const Magnetic = ({ children, className = "" }) => {
+  const reduce = useReducedMotion();
+  const x = useSpring(useMotionValue(0), { stiffness: 200, damping: 12 });
+  const y = useSpring(useMotionValue(0), { stiffness: 200, damping: 12 });
+  const move = (e) => {
+    if (reduce || e.pointerType !== "mouse") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    x.set((e.clientX - r.left - r.width / 2) * 0.3);
+    y.set((e.clientY - r.top - r.height / 2) * 0.3);
+  };
+  return (
+    <motion.div className={className} style={{ x, y }} onPointerMove={move}
+      onPointerLeave={() => { x.set(0); y.set(0); }}>
+      {children}
+    </motion.div>
+  );
 };
 
-const itemVariants = {
-  hidden: { opacity: 0, x: -14 },
-  show: { opacity: 1, x: 0 },
-};
+/* logo text arrives one letter at a time, and waves on hover */
+const LogoText = ({ text, className }) => (
+  <span className={className} aria-label={text}>
+    {text.split("").map((ch, i) => (
+      <motion.span
+        key={i}
+        aria-hidden="true"
+        className="logo-letter inline-block whitespace-pre"
+        style={{ animationDelay: `${i * 0.1}s` }}
+        initial={{ opacity: 0, y: -24, rotateX: 90 }}
+        animate={{ opacity: 1, y: 0, rotateX: 0 }}
+        transition={{ delay: 0.7 + i * 0.07, type: "spring", stiffness: 200, damping: 12 }}
+      >
+        {ch}
+      </motion.span>
+    ))}
+  </span>
+);
 
 const Navbar = () => {
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
-
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [hovered, setHovered] = useState(null);
   const [open, setOpen] = useState(false);
 
-  // Scroll progress line at the bottom of the navbar
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 120,
-    damping: 30,
-    restDelta: 0.001,
+  const { scrollY, scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 30 });
+
+  // hide while scrolling down, come back while scrolling up
+  useMotionValueEvent(scrollY, "change", (y) => {
+    const prev = scrollY.getPrevious() ?? 0;
+    setScrolled(y > 20);
+    setHidden(y > 200 && y > prev);
   });
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  useEffect(() => setOpen(false), [pathname]);
 
-  // Close the mobile menu after navigating
+  // while the menu is open: lock scroll, close on Escape or on a wide screen
   useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+    if (!open) return;
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    const onWide = () => wide.matches && setOpen(false);
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    wide.addEventListener("change", onWide);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+      wide.removeEventListener("change", onWide);
+    };
+  }, [open]);
 
-  // The pill follows the mouse, and returns to the active page when the mouse leaves
+  const spotlight = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+  };
+
   const current = hovered ?? pathname;
-  const pillTransition = reduce
-    ? { duration: 0 }
-    : { type: "spring", stiffness: 500, damping: 35 };
+  const gradientText = "font-extrabold tracking-wide text-cyan-600 dark:text-cyan-300";
 
   return (
-    <MotionHeader
-      initial={{ y: reduce ? 0 : -90, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 140, damping: 18, delay: 0.1 }}
+    <motion.header
+      initial={{ y: reduce ? 0 : -120, opacity: 0 }}
+      animate={{ y: hidden && !open ? -110 : 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 160, damping: 20 }}
+      onFocusCapture={() => setHidden(false)}
       className="fixed inset-x-0 top-3 z-50 px-3 pointer-events-none"
     >
-      <div
-        className={`relative mx-auto w-full pointer-events-auto transition-[max-width] duration-500 ease-out ${
+      <motion.div
+        initial={{ scaleX: reduce ? 1 : 0.15 }}
+        animate={{ scaleX: 1 }}
+        transition={{ delay: 0.3, type: "spring", stiffness: 90, damping: 14 }}
+        className={`relative mx-auto w-full pointer-events-auto transition-[max-width] duration-500 ${
           scrolled ? "max-w-4xl" : "max-w-6xl"
         }`}
       >
         <nav
           aria-label="Main navigation"
-          className={`relative flex items-center justify-between rounded-full border px-3 py-2 sm:px-4 backdrop-blur-xl transition-all duration-500 ${
-            scrolled
-              ? "bg-white/80 dark:bg-slate-900/75 border-cyan-500/20 shadow-[0_12px_40px_-12px_rgba(6,182,212,0.45)]"
-              : "bg-white/50 dark:bg-slate-900/40 border-white/40 dark:border-white/10 shadow-lg"
-          }`}
+          onPointerMove={spotlight}
+          className="nav-shell relative z-10 flex items-center justify-between rounded-full px-3 py-2 sm:px-4 backdrop-blur-xl bg-white/80 dark:bg-slate-900/75 shadow-[0_12px_45px_-12px_rgba(6,182,212,0.55)]"
         >
-          {/* Logo */}
-          <NavLink to="/" className="group flex items-center gap-2 sm:gap-3">
-            <MotionDiv
-              whileHover={{ rotate: reduce ? 0 : 360 }}
-              transition={{ duration: 0.8, ease: "easeInOut" }}
-              className="hidden sm:block rounded-full p-[2px] bg-gradient-to-tr from-cyan-400 to-blue-600"
+          <NavLink to="/" className="relative flex items-center gap-2 sm:gap-3">
+            <motion.div
+              whileHover={{ rotateY: reduce ? 0 : 360, scale: 1.1 }}
+              transition={{ duration: 0.8 }}
+              className="logo-ring hidden sm:block rounded-full p-[2px]"
             >
-              <img
-                src={portfolio}
-                alt="Rasel Mahmud logo"
-                className="h-9 w-9 rounded-full bg-white p-1"
-              />
-            </MotionDiv>
-            <span className="hidden md:block text-lg font-extrabold tracking-wide bg-gradient-to-r from-cyan-600 to-blue-600 dark:from-cyan-300 dark:to-blue-400 bg-clip-text text-transparent">
-              RASEL MAHMUD
-            </span>
-            <span className="md:hidden text-lg font-extrabold bg-gradient-to-r from-cyan-600 to-blue-600 dark:from-cyan-300 dark:to-blue-400 bg-clip-text text-transparent">
-              RM
-            </span>
+              <img src={portfolio} alt="" className="h-9 w-9 rounded-full bg-white p-1" />
+            </motion.div>
+            <LogoText text="RASEL MAHMUD" className={`hidden md:block text-lg ${gradientText}`} />
+            <LogoText text="RM" className={`md:hidden text-lg ${gradientText}`} />
           </NavLink>
 
-          {/* Desktop links */}
-          <ul
-            className="hidden lg:flex items-center gap-1"
-            onMouseLeave={() => setHovered(null)}
-          >
-            {LINKS.map((link) => (
-              <li key={link.to} className="relative">
+          <ul className="relative hidden lg:flex items-center gap-1" onMouseLeave={() => setHovered(null)}>
+            {LINKS.map((link, i) => (
+              <motion.li
+                key={link.to}
+                className="relative"
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.8 + i * 0.08 }}
+              >
                 <NavLink
                   to={link.to}
                   end={link.to === "/"}
@@ -134,122 +152,117 @@ const Navbar = () => {
                   onFocus={() => setHovered(link.to)}
                   onBlur={() => setHovered(null)}
                   className={({ isActive }) =>
-                    `relative block rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 ${
-                      isActive
-                        ? "text-cyan-700 dark:text-cyan-300"
-                        : "text-slate-600 dark:text-slate-300 hover:text-cyan-700 dark:hover:text-cyan-300"
+                    `roll relative block rounded-full px-3 xl:px-4 py-2 text-sm font-medium ${
+                      isActive ? "text-cyan-700 dark:text-cyan-300" : "text-slate-600 dark:text-slate-300"
                     }`
                   }
                 >
                   {current === link.to && (
-                    <MotionSpan
+                    <motion.span
                       layoutId="nav-pill"
-                      transition={pillTransition}
-                      className="absolute inset-0 rounded-full bg-cyan-500/15 ring-1 ring-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.25)]"
+                      transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 28 }}
+                      className="nav-pill absolute inset-0 rounded-full"
                     />
                   )}
-                  <span className="relative z-10">{link.label}</span>
+                  <span className="roll-box relative z-10 block overflow-hidden">
+                    <span className="roll-text block" data-text={link.label}>{link.label}</span>
+                  </span>
                 </NavLink>
-              </li>
+              </motion.li>
             ))}
           </ul>
 
-          {/* Right side */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="relative flex items-center gap-2 sm:gap-3">
             <DarkModeToggle />
-
-            {/* Hire Me */}
-            <MotionDiv
-              whileHover={{ scale: reduce ? 1 : 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="relative hidden sm:flex h-10 w-32 items-center justify-center overflow-hidden rounded-full shadow-[0_0_25px_-5px_rgba(37,99,235,0.6)]"
-            >
-              <span className="hire-spin absolute inset-[-100%]" />
-              <MotionA
-                href={resume}
-                target="_blank"
-                rel="noreferrer"
-                className="hire-btn group absolute inset-[1.5px] z-10 flex items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-slate-900 to-blue-900 text-sm font-semibold text-white hover:from-blue-900 hover:to-blue-600 transition-colors duration-300"
-              >
-                Hire Me
-                <FaLocationArrow className="text-[11px] text-yellow-400 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
-              </MotionA>
-            </MotionDiv>
-
-            {/* Mobile menu button */}
-            <MotionButton
-              whileTap={{ scale: 0.88 }}
+            <Magnetic className="hidden sm:block">
+              <div className="relative flex h-10 w-32 overflow-hidden rounded-full">
+                <span className="hire-spin absolute inset-[-100%]" />
+                <a
+                  href={resume}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hire-btn absolute inset-[1.5px] z-10 flex items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-slate-900 to-blue-900 text-sm font-semibold text-white"
+                >
+                  Hire Me
+                  <FaLocationArrow className="text-[11px] text-yellow-400" />
+                </a>
+              </div>
+            </Magnetic>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.85 }}
+              animate={{ rotate: open ? 180 : 0 }}
               onClick={() => setOpen((v) => !v)}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
-              className="lg:hidden grid h-10 w-10 place-items-center rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 ring-1 ring-cyan-500/30"
+              className="lg:hidden grid h-10 w-10 place-items-center rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 ring-1 ring-cyan-500/40"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <MotionSpan
-                  key={open ? "close" : "open"}
-                  initial={{ rotate: -90, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={{ rotate: 90, opacity: 0 }}
-                  transition={{ duration: 0.18 }}
-                >
-                  {open ? <FaXmark size={18} /> : <FaBars size={18} />}
-                </MotionSpan>
-              </AnimatePresence>
-            </MotionButton>
+              {open ? <FaXmark size={18} /> : <FaBars size={18} />}
+            </motion.button>
           </div>
 
-          {/* Scroll progress */}
-          <MotionDiv
+          <motion.div
             style={{ scaleX }}
-            className="absolute bottom-0 left-8 right-8 h-[2px] origin-left rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500"
+            className="absolute bottom-0 left-8 right-8 h-[2px] origin-left rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-fuchsia-500"
           />
         </nav>
 
-        {/* Mobile menu */}
         <AnimatePresence>
           {open && (
-            <MotionDiv
-              variants={menuVariants}
-              initial="hidden"
-              animate="show"
-              exit="exit"
-              className="lg:hidden absolute left-0 right-0 top-full mt-3 origin-top rounded-3xl border border-white/40 dark:border-white/10 bg-white/85 dark:bg-slate-900/85 p-3 backdrop-blur-xl shadow-2xl"
-            >
-              <ul className="flex flex-col gap-1">
-                {LINKS.map((link) => (
-                  <MotionLi key={link.to} variants={itemVariants}>
-                    <NavLink
-                      to={link.to}
-                      end={link.to === "/"}
-                      className={({ isActive }) =>
-                        `block rounded-2xl px-4 py-3 text-base font-medium transition-colors ${
-                          isActive
-                            ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 ring-1 ring-cyan-500/30"
-                            : "text-slate-700 dark:text-slate-200 hover:bg-cyan-500/10"
-                        }`
-                      }
+            <>
+              <motion.div
+                key="backdrop"
+                onClick={() => setOpen(false)}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="lg:hidden fixed left-[-50vw] top-[-20px] h-[120vh] w-[200vw] bg-slate-950/70 backdrop-blur-sm"
+              />
+              <motion.div
+                key="menu"
+                initial={{ clipPath: "circle(0% at 92% 0%)" }}
+                animate={{ clipPath: "circle(160% at 92% 0%)" }}
+                exit={{ clipPath: "circle(0% at 92% 0%)" }}
+                transition={{ duration: reduce ? 0 : 0.6, ease: [0.7, 0, 0.2, 1] }}
+                className="lg:hidden absolute inset-x-0 top-full mt-3 max-h-[calc(100dvh-100px)] overflow-y-auto rounded-3xl border border-cyan-500/30 bg-white/95 dark:bg-slate-900/95 p-3 shadow-2xl"
+              >
+                <ul className="grid gap-2 sm:grid-cols-2 [perspective:800px]">
+                  {LINKS.map((link, i) => (
+                    <motion.li
+                      key={link.to}
+                      initial={{ opacity: 0, x: 60, rotateY: -60 }}
+                      animate={{ opacity: 1, x: 0, rotateY: 0 }}
+                      transition={{ delay: 0.15 + i * 0.07, type: "spring", stiffness: 160, damping: 16 }}
                     >
-                      {link.label}
-                    </NavLink>
-                  </MotionLi>
-                ))}
-                <MotionLi variants={itemVariants} className="sm:hidden pt-1">
-                  <a
-                    href={resume}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-slate-900 to-blue-700 px-4 py-3 font-semibold text-white"
-                  >
-                    Hire Me
-                    <FaLocationArrow className="text-xs text-yellow-400" />
-                  </a>
-                </MotionLi>
-              </ul>
-            </MotionDiv>
+                      <NavLink
+                        to={link.to}
+                        end={link.to === "/"}
+                        onClick={() => setOpen(false)}
+                        className={({ isActive }) =>
+                          `block rounded-2xl px-5 py-4 text-lg font-semibold active:scale-95 transition-transform ${
+                            isActive ? "nav-pill text-cyan-700 dark:text-cyan-300" : "bg-slate-500/10 text-slate-700 dark:text-slate-200"
+                          }`
+                        }
+                      >
+                        {link.label}
+                      </NavLink>
+                    </motion.li>
+                  ))}
+                </ul>
+                <a
+                  href={resume}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="sm:hidden mt-3 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-700 px-4 py-4 font-semibold text-white"
+                >
+                  Hire Me <FaLocationArrow className="text-xs text-yellow-300" />
+                </a>
+              </motion.div>
+            </>
           )}
         </AnimatePresence>
-      </div>
-    </MotionHeader>
+      </motion.div>
+    </motion.header>
   );
 };
 

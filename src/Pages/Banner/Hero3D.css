@@ -1,0 +1,124 @@
+.animated-gradient.hero3d-section {
+  display: flex;
+  align-items: center;
+}
+
+/* stronger than ".animated-gradient > *", so the canvas stays behind */
+.animated-gradient > .hero-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.tilt-stage {
+  perspective: 1000px;
+}
+
+.tilt-card {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+/* two neon rings circling the card in 3D */
+.orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 135%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: #22d3ee;
+  border-bottom-color: #a855f7;
+  filter: drop-shadow(0 0 8px #22d3ee);
+  pointer-events: none;
+  animation: orbit-a 7s linear infinite;
+}
+
+.orbit-b {
+  width: 150%;
+  animation: orbit-b 11s linear infinite;
+}
+
+@keyframes orbit-a {
+  from { transform: translate(-50%, -50%) rotateX(72deg) rotateY(12deg) rotateZ(0deg); }
+  to   { transform: translate(-50%, -50%) rotateX(72deg) rotateY(12deg) rotateZ(360deg); }
+}
+
+@keyframes orbit-b {
+  from { transform: translate(-50%, -50%) rotateX(68deg) rotateY(-24deg) rotateZ(360deg); }
+  to   { transform: translate(-50%, -50%) rotateX(68deg) rotateY(-24deg) rotateZ(0deg); }
+}
+
+.social-3d {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+  color: #67e8f9;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 0 rgba(34, 211, 238, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit { animation: none; transform: translate(-50%, -50%) rotateX(72deg); }
+}
+
+.name-3d {
+  perspective: 700px;
+  transform-style: preserve-3d;
+  white-space: nowrap;
+  filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.55));
+}
+
+@media (max-width: 420px) {
+  .name-3d { font-size: 2.4rem; }
+}
+
+.name-line {
+  perspective: 700px;
+}
+
+/* background photo: fades into the dark side where the text is */
+.animated-gradient > .hero-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero-photo img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  opacity: 0.25;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  animation: photo-zoom 14s ease-in-out infinite alternate;
+}
+
+@media (min-width: 1024px) {
+  .hero-photo img {
+    width: 62%;
+    opacity: 0.45;
+    -webkit-mask-image: radial-gradient(ellipse at 65% 40%, #000 35%, transparent 72%);
+    mask-image: radial-gradient(ellipse at 65% 40%, #000 35%, transparent 72%);
+  }
+}
+
+@keyframes photo-zoom {
+  to { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo img { animation: none; }
+}
